@@ -1,0 +1,89 @@
+Option Explicit
+
+' 1. Right-CLICK HANDLER
+Private Sub Worksheet_BeforeRightClick(ByVal Target As Range, Cancel As Boolean)
+    ' Right-Click on B3:
+    ' - Loads MET cell range (e.g. B14:Bnn) into B1
+    ' - Loads cell range of 31 PB data time combinations into C1
+    Dim ws As Worksheet
+    Dim rngCell As Range
+    Dim cellText As String
+    Dim firstRow As String
+    Dim lastRow As String
+    Dim iHdrRow As Long
+    Dim tmpRow As Long
+    Dim regEx As Object
+    
+    ' Only trigger if single cell was right-clicked and it is B3
+    If Target.Cells.Count > 1 Then Exit Sub
+    If Target.Column <> 2 Then Exit Sub
+    If Target.Row <> 3 Then Exit Sub
+    If Target.Text <> "Right-Click yellow to Validate" Then Exit Sub
+
+    On Error Resume Next
+    Set ws = Target.Worksheet
+    Set rngCell = ws.Cells(Target.Row + 1, Target.Column - 1)
+    On Error GoTo 0
+    If ws Is Nothing Then Exit Sub
+    If rngCell Is Nothing Then Exit Sub
+    
+    cellText = Mid(ws.Cells(Target.Row + 1, Target.Column).Text, 2)
+    If cellText <> "MET Range" Then Exit Sub
+
+    firstRow = "MET header not found"
+    lastRow = ""
+    tmpRow = Target.Row + 2
+    
+    ' Initialize the RegEx object
+    Set regEx = CreateObject("VBScript.RegExp")
+    With regEx
+        ' ^ means start of string, [0-9]+ means one or more digits, $ means end of string
+        .Pattern = "^(0|[1-9]\d*)$"
+        .IgnoreCase = True
+        .Global = False
+    End With
+
+    While lastRow = ""
+        cellText = ws.Cells(tmpRow, Target.Column).Text
+        If firstRow = "MET header not found" Then
+            If cellText = "MET" Then
+                firstRow = "Failed to find valid MET in first row below "
+                iHdrRow = tmpRow
+            ElseIf tmpRow > 99 Then
+                lastRow = " in first 100 rows"
+            End If
+        ElseIf firstRow = "Failed to find valid MET in first row below " Then
+            If regEx.Test(cellText) Then
+                firstRow = "B" & CStr(tmpRow)
+            Else
+                lastRow = "header"
+            End If
+        Else
+            If cellText = "" Then
+                lastRow = ":B" & CStr(tmpRow - 1)
+            ElseIf Not regEx.Test(cellText) Then
+                lastRow = ":Failed to find blank cell after last valid MET"
+            End If
+        End If
+        tmpRow = tmpRow + 1
+    Wend
+    
+    rngCell.Value = firstRow & lastRow
+
+    ' Find cells of 31 sorted data-type-combinations (DT1, DT2, DT2DT1, ..., HSK3DT4DT3DT2DT1)
+    Dim searchRect As Range
+    Dim lastPB As Range
+    Dim allpb As Range
+    Set searchRect = ws.Range(ws.Cells(iHdrRow, 31), ws.Cells(iHdrRow, 260))
+    Dim s As String
+    s = searchRect.Address
+    Set lastPB = searchRect.Find(What:="HSK3DT4DT3DT2DT1", LookIn:=xlValues, LookAt:=xlWhole)
+    If lastPB Is Nothing Then Exit Sub
+    Set allpb = ws.Range(ws.Cells(iHdrRow, lastPB.Column - 30), lastPB)
+    ws.Cells(rngCell.Row + 1, rngCell.Column).Value = allpb.Address(False, False)
+    
+    Cancel = True
+    
+End Sub
+
+

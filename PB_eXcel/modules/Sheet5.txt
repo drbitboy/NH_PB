@@ -1,0 +1,158 @@
+Option Explicit
+
+' 1. SINGLE-CLICK HANDLER - Right-click only
+Private Sub Worksheet_BeforeRightClick(ByVal Target As Range, Cancel As Boolean)
+    ' Only trigger if a single cell is clicked and it's not in row 1
+    If Target.Cells.Count > 1 Then Exit Sub
+    If Target.Row = 1 Then Exit Sub
+    
+    ' Check if column is HSK3 or DT1-4 or 102 (between E and K (5 to 11) or B (2))
+    If (Target.Column >= 5 And Target.Column <= 11) Or Target.Column = 2 Then
+        ' Run the core toggle logic
+        Cancel = True
+        ToggleCellAndReset Target
+    ElseIf Target.Column = 3 Then
+        Cancel = True
+        CycleBlank_103_104 Target, 103, 104
+    ElseIf Target.Column = 4 Then
+        Cancel = True
+        CycleBlank_103_104 Target, 105, 110
+    
+    ElseIf 9 <= Target.Row And Target.Row <= 36 Then
+    
+        ' AI10:AN31
+        If 35 <= Target.Column And Target.Column <= 40 Then
+            ToggleZeroRate Target, Cancel
+        
+        ' AR10:AR31
+        ElseIf Target.Column = 44 Then
+            Cycle103to104 Target, Cancel
+        
+        ' AS10:AS31
+        ElseIf Target.Column = 45 Then
+            Cycle105to110 Target, Cancel
+        End If
+    End If
+End Sub
+
+' 2. DOUBLE-CLICK HANDLER
+Private Sub Worksheet_BeforeDoubleClick(ByVal Target As Range, Cancel As Boolean)
+    ' Only trigger if a single cell is double-clicked and it's not in row 1
+    If Target.Cells.Count > 1 Then Exit Sub
+    If Target.Row = 1 Then Exit Sub
+    
+    ' Check if column is between E and K (5 to 11)
+    If (Target.Column >= 5 And Target.Column <= 11) Or Target.Column = 2 Then
+        ' Cancel prevents Excel from opening the flashing text edit cursor
+        Cancel = True
+        ToggleCellAndReset Target
+    ElseIf Target.Column = 3 Then
+        Cancel = True
+        CycleBlank_103_104 Target, 103, 104
+    ElseIf Target.Column = 4 Then
+        Cancel = True
+        CycleBlank_103_104 Target, 105, 110
+    End If
+End Sub
+
+' 3. CENTRALIZED TOGGLE ROUTINE
+Private Sub ToggleCellAndReset(ByVal Target As Range)
+    ' Pull the value from Row 1, convert to string, and remove leading/trailing spaces
+    Dim specificValue As String
+    specificValue = Trim(CStr(Cells(1, Target.Column).Value))
+    
+    ' Toggle the value
+    Application.EnableEvents = False
+    If Target.Value = "" Then
+        Target.Value = specificValue
+    Else
+        Target.Value = ""
+    End If
+    Application.EnableEvents = True
+End Sub
+
+' 4. blank/103/104
+Private Sub CycleBlank_103_104(ByVal Target As Range, iLo As Integer, iHi As Integer)
+
+    ' Increment the value
+    Application.EnableEvents = False
+    If CStr(Target.Value) = "" Then
+        Target.Value = CStr(iLo)
+    Else
+        Target.Value = CInt(Target.Value) + 1
+        If Target.Value > iHi Then
+            Target.Value = ""
+        Else
+            Target.Value = CStr(Target.Value)
+        End If
+    End If
+    Application.EnableEvents = True
+End Sub
+
+'5. Right-click toggles first three characters of formula in AI10:AN31 between "=0*" and "=1*"
+Private Sub ToggleZeroRate(ByVal Target As Range, Cancel As Boolean)
+    Dim Formula As Variant
+    Formula = Target.Formula
+    If VarType(Formula) <> vbString Then Exit Sub
+    Dim L3 As String
+    L3 = Left(Formula, 3)
+    If L3 = "=0*" Then
+        Target.Formula = "=1*" & Mid(Formula, 4)
+        Cancel = True
+    ElseIf L3 = "=1*" Then
+        Target.Formula = "=0*" & Mid(Formula, 4)
+        Cancel = True
+    End If
+End Sub
+
+' 6. AR10:AR31 Right-click cycles target contents
+' - from non-103/non-104 to 103, saving non-blank contents in cell comment, or
+' - from 103 to 104, or
+' - from 104 to saved contents in cell comment
+Private Sub Cycle103to104(ByVal Target As Range, Cancel As Boolean)
+    Dim content As String
+    content = Trim(Target.Text)
+    Cancel = True
+    If content = "104" Then
+        If Target.Comment Is Nothing Then
+            content = ""
+        Else
+            content = Target.Comment.Text
+            Target.ClearComments
+        End If
+        Target.Value = content
+    
+    ElseIf content = "103" Then
+        Target.Value = 104
+
+    Else
+        If content <> "" Then
+            Target.AddComment content
+        Else
+            Target.ClearComments
+        End If
+        Target.Value = 103
+    End If
+End Sub
+
+' 7. AS10:As31 Right-click cycles target contents from blank to 105 to 110 and back to blank
+Private Sub Cycle105to110(ByVal Target As Range, Cancel As Boolean)
+    Dim content As String
+    content = Trim(Target.Text)
+    Cancel = True
+    
+    Dim Value As Long
+    Value = 104
+    On Error Resume Next
+    Value = CLng(content)
+    On Error GoTo 0
+    
+    Value = Value + 1
+    
+    If 105 <= Value And Value <= 110 Then
+        Target.Value = Value
+    Else
+        Target.Value = ""
+    End If
+End Sub
+

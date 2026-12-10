@@ -1,0 +1,218 @@
+Option Explicit
+Public LastSelection As Range
+
+#If VBA7 Then
+    Private Declare PtrSafe Function GetAsyncKeyState Lib "user32" (ByVal vKey As Long) As Integer
+#Else
+    Private Declare Function GetAsyncKeyState Lib "user32" (ByVal vKey As Long) As Integer
+#End If
+
+Private Sub Worksheet_SelectionChange(ByVal Target As Range)
+    ' Ignore selection changes when the Right Mouse Button is pressed down
+    If GetAsyncKeyState(&H2) And &H8000 Then Exit Sub
+    ' Keep track of the last non-Right-Mouse driven selection
+    Set LastSelection = Target
+End Sub
+
+' 1. SINGLE-CLICK HANDLER - Right-click only
+Private Sub Worksheet_BeforeRightClick(ByVal Target As Range, Cancel As Boolean)
+    ' Only trigger if a single cell is clicked and it's not in row 1
+    If Target.Cells.Count > 1 Then Exit Sub
+    If Target.Row = 1 Then Exit Sub
+    
+    ' Check if column is SWAP rate ("RT...=>") (Column K)
+    If Target.Column = 11 Then
+        '
+        Cancel = True
+        CycleSwapRates Target
+    
+    ' Toggle PEPSSI data types (E:I) and 102 (B)
+    ElseIf (Target.Column >= 5 And Target.Column <= 9) Or Target.Column = 2 Then
+        ' Run the core toggle logic
+        Cancel = True
+        ToggleCellAndReset Target
+    
+    ' Cycle through sequence [blank, 103, 104] (Column C)
+    ElseIf Target.Column = 3 Then
+        Cancel = True
+        CycleBlank_103_104 Target, 103, 104
+    
+    ' Cycle through sequence [blank, 105, 106, ..., 110] (Column D)
+    ElseIf Target.Column = 4 Then
+        Cancel = True
+        CycleBlank_103_104 Target, 105, 110
+    
+    ' Cycle through sequence [blank, S, SE, E] (Column Z)
+    ElseIf Target.Column = 26 Then
+        Cancel = True
+        CycleSE Target
+    
+    End If
+End Sub
+
+' 2. DOUBLE-CLICK HANDLER
+Private Sub Worksheet_BeforeDoubleClick(ByVal Target As Range, Cancel As Boolean)
+
+    ' Double-click does the same as right-click
+    Worksheet_BeforeRightClick Target, Cancel
+    
+End Sub
+
+' 3. CENTRALIZED TOGGLE ROUTINE
+Private Sub ToggleCellAndReset(ByVal Target As Range)
+    ' Pull the value from Row 1, convert to string, and remove leading/trailing spaces
+    Dim specificValue As String
+    specificValue = Trim(CStr(Cells(1, Target.Column).Value))
+    
+    ' Toggle the value
+    Application.EnableEvents = False
+    If Target.Value = "" Then
+        Target.Value = specificValue
+    Else
+        Target.Value = ""
+    End If
+    Application.EnableEvents = True
+End Sub
+
+' 4. blank/103/104
+Private Sub CycleBlank_103_104(ByVal Target As Range, iLo As Integer, iHi As Integer)
+
+    ' Increment the value
+    Application.EnableEvents = False
+    If CStr(Target.Value) = "" Then
+        Target.Value = CStr(iLo)
+    Else
+        Target.Value = CInt(Target.Value) + 1
+        If Target.Value > iHi Then
+            Target.Value = ""
+        Else
+            Target.Value = CStr(Target.Value)
+        End If
+    End If
+    Application.EnableEvents = True
+End Sub
+
+'5. Right-click toggles first three characters of formula in AI10:AN31 between "=0*" and "=1*"
+Private Sub ToggleZeroRate(ByVal Target As Range, Cancel As Boolean)
+    Dim Formula As Variant
+    Formula = Target.Formula
+    If VarType(Formula) <> vbString Then Exit Sub
+    Dim L3 As String
+    L3 = Left(Formula, 3)
+    If L3 = "=0*" Then
+        Target.Formula = "=1*" & Mid(Formula, 4)
+        Cancel = True
+    ElseIf L3 = "=1*" Then
+        Target.Formula = "=0*" & Mid(Formula, 4)
+        Cancel = True
+    End If
+End Sub
+
+' 6. AR10:AR31 Right-click cycles target contents
+' - from non-103/non-104 to 103, saving non-blank contents in cell comment, or
+' - from 103 to 104, or
+' - from 104 to saved contents in cell comment
+Private Sub Cycle103to104(ByVal Target As Range, Cancel As Boolean)
+    Dim content As String
+    content = Trim(Target.Text)
+    Cancel = True
+    If content = "104" Then
+        If Target.Comment Is Nothing Then
+            content = ""
+        Else
+            content = Target.Comment.Text
+            Target.ClearComments
+        End If
+        Target.Value = content
+    
+    ElseIf content = "103" Then
+        Target.Value = 104
+
+    Else
+        If content <> "" Then
+            Target.AddComment content
+        Else
+            Target.ClearComments
+        End If
+        Target.Value = 103
+    End If
+End Sub
+
+' 7. AS10:As31 Right-click cycles target contents from blank to 105 to 110 and back to blank
+Private Sub Cycle105to110(ByVal Target As Range, Cancel As Boolean)
+    Dim content As String
+    content = Trim(Target.Text)
+    Cancel = True
+    
+    Dim Value As Long
+    Value = 104
+    On Error Resume Next
+    Value = CLng(content)
+    On Error GoTo 0
+    
+    Value = Value + 1
+    
+    If 105 <= Value And Value <= 110 Then
+        Target.Value = Value
+    Else
+        Target.Value = ""
+    End If
+End Sub
+
+Public Sub CycleSwapRates(Target As Range)
+    
+    Dim nextRow As Long
+    Dim content As String
+    Dim formyula As String
+    
+    content = ""
+    formyula = ""
+    On Error Resume Next
+    Err.Clear
+    content = Trim(Target.Text)
+    formyula = Trim(Target.Formula)
+    
+    If content = "" Or Not (Left(formyula, 5) Like "=$T$#" And Right(formyula, 1) Like "#") Or Err.Number <> 0 Then
+        On Error GoTo 0
+        Target.Formula = "=$T$2"
+        Exit Sub
+    End If
+    
+    ' .Formula is Like "=$T$#"
+    ' - Handle error in
+    Err.Clear
+    nextRow = 1 + Target.Worksheet.Range(Mid(Target.Formula, 2, 4)).Row
+    If nextRow > 10 Or Err.Number <> 0 Then
+        nextRow = 2
+    End If
+    On Error GoTo 0
+    Target.Formula = Left(Target.Formula, 4) & Trim(nextRow)
+End Sub
+
+' Column Z:  [blank]; S; SE; E
+Public Sub CycleSE(Target As Range)
+    
+    Dim content As String
+    Dim newcontent As String
+    
+    content = ""
+    newcontent = content
+    On Error Resume Next
+    Err.Clear
+    content = Trim(Target.Text)
+    newcontent = content
+    
+    Select Case content
+    Case ""
+        newcontent = "S"
+    Case "S"
+        newcontent = "SE"
+    Case "SE"
+        newcontent = "E"
+    Case Else
+        newcontent = ""
+    End Select
+    On Error GoTo 0
+    Target.Value = newcontent
+End Sub
+
