@@ -18,4 +18,4 @@
   * You will
     * navigate to that directory, and
     * select a SCI_DLDV file,
-    * after you click the **[Select row, then click here to add DLDV]** button on the *dev* Worksheet
+    * after you click the **[Select row, then click here to add DLDV]** button on the **dev** Worksheet
