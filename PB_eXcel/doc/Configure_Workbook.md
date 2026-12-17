@@ -1,7 +1,7 @@
 # Configuration for PEPSSI PB Workbook
 
 ## Unblock the Workbook after downloading from the Internet, Web, Github, etc.
-### **N.B. the first click is a *left*-click**
+### **N.B. the first click is a *RIGHT*-click**
 
 * ![](https://github.com/drbitboy/NH_PB/raw/master/PB_eXcel/doc/images/000_Unblock_Workbook_example.png)
 
