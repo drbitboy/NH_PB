@@ -1,5 +1,9 @@
 # Configuration for PEPSSI PB Workbook
 
+## Unblock the Workbook after downloading from the Internet, Web, Github, etc.
+
+* ![](https://github.com/drbitboy/NH_PB/raw/master/PB_eXcel/doc/images/000_Unblock_Workbook_example.png)
+
 ## Enable PowerQuery Options
 
 * ![](https://github.com/drbitboy/NH_PB/raw/master/PB_eXcel/doc/images/00_QueryOptions.png)
