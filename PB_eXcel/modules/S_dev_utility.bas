@@ -18,7 +18,7 @@ Sub ToogleBlue_METs()
     blueFailed = True
     
     ' Check selected cells of ActiveSheet
-    If Not (TypeName(Selection) = "Range") Then GoTo blueCleanup
+    If TypeName(Selection) <> "Range" Then GoTo blueCleanup
     If Selection.Count < 1 Then GoTo blueCleanup
     
     Dim rArea As Range

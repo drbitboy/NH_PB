@@ -33,7 +33,7 @@ Sub add_dldv()
     End With
     
     ' 2. Establish the destination cell from the current selection
-    If TypeOf Selection Is Range Then
+    If TypeName(Selection) = "Range" Then
         Set targetCell = Selection.Cells(1)
     Else
         ' Fallback to A1 if a chart or shape is currently selected instead of cells
@@ -505,7 +505,7 @@ Public Sub insertRow_dldv()
     
     ' Validate the selected cell as a difference cell for a row
     Const SINA As String = "Selection is not a "
-    If Not (TypeOf Selection Is Range) Then
+    If TypeName(Selection) <> "Range" Then
         sError = SINA & "cell"
     Else
         Set diffCell = Selection

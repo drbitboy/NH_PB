@@ -114,7 +114,9 @@ End Sub
 ' Purpose: Loops across ALL timeline sheets (_tl*) and overlays playback status
 '          where MET playback intervals overlap worksheet timeline data.
 ' ------------------------------------------------------------------------------
-Public Sub tl_playback(ByVal metStartArg As Variant, ByVal metStopArg As Variant, ByVal dataTypeRange As Range)
+Public Sub tl_playback(ByVal metStartArg As Variant, ByVal metStopArg As Variant _
+                    , ByVal dataTypeRange As Range _
+                    )
     Dim metStart As Long
     Dim metStop As Long
     Dim ws As Worksheet
@@ -127,13 +129,20 @@ Public Sub tl_playback(ByVal metStartArg As Variant, ByVal metStopArg As Variant
     metStart = ExtractLongValue(metStartArg)
     metStop = ExtractLongValue(metStopArg)
     
+    If TypeName(dataTypeRange) <> "Range" Then
+        MsgBox "Non-range data types passed to tl_playback; exiting", vbOKOnly
+    End If
+    
+    If TypeName(dataTypeRange.Worksheet) <> "Worksheet" Then
+        MsgBox "Non-worksheet data type range passed to tl_playback; exiting", vbOKOnly
+    End If
+    
     ' --- Phase 1: Input Validation & Early Exit ---
     ' Check cell count requirement
     If dataTypeRange.Cells.Count < 7 Then Exit Sub
     
-    ' Rule 1: Abort if SWAP data types (SDT1 or HSK4) are non-blank
     If Trim(CStr(dataTypeRange.Cells(1, 6).Value)) <> "" Or _
-       Trim(CStr(dataTypeRange.Cells(1, 7).Value)) <> "" Then
+        Trim(CStr(dataTypeRange.Cells(1, 7).Value)) <> "" Then
         Exit Sub
     End If
     
@@ -145,6 +154,7 @@ Public Sub tl_playback(ByVal metStartArg As Variant, ByVal metStopArg As Variant
             Exit For
         End If
     Next i
+        
     If Not hasActiveData Then Exit Sub
 
     Application.ScreenUpdating = False
@@ -263,14 +273,16 @@ End Sub
 ' Helper Subroutine: ProcessTimelineSheet
 ' Purpose: Handles interval searching, splitting, and overlay for a single sheet
 ' ------------------------------------------------------------------------------
-Private Sub ProcessTimelineSheet(ByVal ws As Worksheet, ByVal metStart As Long, ByVal metStop As Long, ByVal dataTypeRange As Range)
+Private Sub ProcessTimelineSheet(ByVal ws As Worksheet _
+                                , ByVal metStart As Long, ByVal metStop As Long _
+                                , ByVal dataTypeRange As Range _
+                                )
     Dim startAddr As String, endAddr As String
     Dim tableStartRow As Long, tableEndRow As Long
     Dim searchRange As Range
     Dim iMatch As Variant
     Dim matchedRow As Long
     Dim i As Long
-    Dim dtCell As Range
     Dim isFirstPass As Boolean
     Dim pbDataString As String
     
@@ -335,10 +347,11 @@ Private Sub ProcessTimelineSheet(ByVal ws As Worksheet, ByVal metStart As Long, 
         
         ' Logical OR Overlay across data columns 1-5 (Columns F through J in sheet)
         For i = 1 To 5
-            Set dtCell = dataTypeRange.Cells(1, i)
-            If Trim(CStr(dtCell.Value)) <> "" Then
+            Dim sDT As String
+            sDT = Trim(CStr(dataTypeRange.Cells(1, i)))
+            If sDT <> "" Then
                 ' Overwrite cell value (Column F is col 6, G=7, H=8, I=9, J=10)
-                ws.Cells(matchedRow, 5 + i).Value = dtCell.Value
+                ws.Cells(matchedRow, 5 + i).Value = sDT
             End If
         Next i
         
@@ -578,7 +591,7 @@ End Sub
 Public Sub tl_copy()
     Dim ws As Worksheet
     Set ws = ActiveSheet
-    If Not (TypeName(Selection) = "Range") Then Exit Sub
+    If TypeName(Selection) <> "Range" Then Exit Sub
     Dim selRng As Range
     Set selRng = Selection
     Dim topRow As Long

@@ -1,7 +1,8 @@
 Option Explicit
 
 ' 1. Right-CLICK HANDLER
-Private Sub Worksheet_BeforeRightClick(ByVal Target As Range, Cancel As Boolean)
+' Private Sub ...
+Public Sub Worksheet_BeforeRightClick(ByVal Target As Range, Cancel As Boolean)
     ' Right-Click on B3:
     ' - Loads MET cell range (e.g. B14:Bnn) into B1
     ' - Loads cell range of 31 PB data time combinations into C1
@@ -14,18 +15,26 @@ Private Sub Worksheet_BeforeRightClick(ByVal Target As Range, Cancel As Boolean)
     Dim tmpRow As Long
     Dim regEx As Object
     
+    On Error Resume Next
+    
+    If TypeName(Target) <> "Range" Then
+        Set Target = ThisWorkbook.Sheets("pep_ssf").Range("B3")
+    End If
+
+    Set ws = Target.Worksheet
+    Set rngCell = ws.Cells(Target.Row + 1, Target.Column - 1)
+    
+    On Error GoTo 0
+    
+    If Target Is Nothing Then Exit Sub
+    If ws Is Nothing Then Exit Sub
+    If rngCell Is Nothing Then Exit Sub
+    
     ' Only trigger if single cell was right-clicked and it is B3
     If Target.Cells.Count > 1 Then Exit Sub
     If Target.Column <> 2 Then Exit Sub
     If Target.Row <> 3 Then Exit Sub
     If Target.Text <> "Right-Click yellow to Validate" Then Exit Sub
-
-    On Error Resume Next
-    Set ws = Target.Worksheet
-    Set rngCell = ws.Cells(Target.Row + 1, Target.Column - 1)
-    On Error GoTo 0
-    If ws Is Nothing Then Exit Sub
-    If rngCell Is Nothing Then Exit Sub
     
     cellText = Mid(ws.Cells(Target.Row + 1, Target.Column).Text, 2)
     If cellText <> "MET Range" Then Exit Sub

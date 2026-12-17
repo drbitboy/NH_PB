@@ -11,6 +11,16 @@ Sub RefreshQueries()
     Application.Calculate
     DoEvents
     
+    On Error Resume Next
+    
+    Dim tWB As Workbook
+    Dim pep_ssfWS As Worksheet
+    Dim cancelPlaceholder As Boolean
+    
+    ThisWorkbook.Worksheets("pep_ssf").Worksheet_BeforeRightClick Nothing, cancelPlaceholder
+    
+    On Error GoTo 0
+    
     MsgBox "Refresh complete" _
             & vbCrLf & "Now right-click the yellow Cell B3", vbOKOnly, "Reminder"
 
