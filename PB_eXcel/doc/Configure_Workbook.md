@@ -5,7 +5,10 @@
 
 * ![](https://github.com/drbitboy/NH_PB/raw/master/PB_eXcel/doc/images/000_Unblock_Workbook_example.png)
 
-## Enable Content if that comes up
+## Left-click [Enable Content if that is shown on opening the Workbook
+* Also any others that are shown
+  * [Enable Editing] if [Protected View] is shown
+  * Enable [External Data Connections[ if that is shown
 
 * ![](https://github.com/drbitboy/NH_PB/raw/master/PB_eXcel/doc/images/000_Unblock_Workbook_example.png)
 
