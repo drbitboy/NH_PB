@@ -16,16 +16,18 @@ Option Compare Binary          ' case-sensitive comparisons and Like patterns
 Private Const SHEET_NAME As String = "Playbacks"
 
 ' Indices into the required-header list (see RequiredHeaders)
-Private Const H_GRTUTC As Long = 0
-Private Const H_SCUTC As Long = 1
-Private Const H_MET As Long = 2
-Private Const H_CMDSTR As Long = 3
-Private Const H_CMDARG2 As Long = 4
-Private Const H_PBKSTART As Long = 5
-Private Const H_PBKEND As Long = 6
-Private Const H_SWP_HK As Long = 7      ' start of contiguous block
-Private Const H_LAST As Long = 13       ' PEP_DT4
-Private Const ARG3_COLS As String = "S:Y"   ' tl_playback 3rd argument columns
+Private Const H_SOURCE_NAME As Long = 0
+Private Const H_GRTUTC As Long = 1
+Private Const H_SCUTC As Long = 2
+Private Const H_MET As Long = 3
+Private Const H_CMDSTR As Long = 4
+Private Const H_CMDARG2 As Long = 5
+Private Const H_PBKSTART As Long = 6
+Private Const H_PBKEND As Long = 7
+Private Const H_HSK3 As Long = 8      ' start of contiguous block
+Private Const H_LAST As Long = 14     ' SDT1
+Private Const oldARG3_COLS As String = "S:Y"   ' tl_playback 3rd argument columns
+Private Const ARG3_COLS As String = "I:O"   ' tl_playback 3rd argument columns
 
 '-------------------------------------------------------------------------------
 ' Win32 hook used to relabel MsgBox buttons as "Skip this row" / "Cancel"
@@ -179,13 +181,13 @@ End Sub
 
 '===============================================================================
 ' Required headers (whitespace-free, case-sensitive).
-' Index 0 must be in column A; indices H_SWP_HK..H_LAST must be contiguous.
+' Index 0 must be in column A; indices H_HSK3..H_LAST must be contiguous.
 '===============================================================================
 Private Function RequiredHeaders() As Variant
-    RequiredHeaders = Array("GRTUTC", "S/CUTC", "MET", "CommandStr", "CommandArg2", _
+    RequiredHeaders = Array("Source.Name", "GRTUTC", "S/CUTC", "MET", "CommandStr", "CommandArg2", _
                             "PbkStartMET", "PbkEndMET", _
-                            "SWP_HK", "SWP_DT1", "PEP_HK", "PEP_DT1", "PEP_DT2", _
-                            "PEP_DT3", "PEP_DT4")
+                            "HSK3", "DT1", "DT2", "DT3", "DT4", _
+                            "SDT1", "HSK4")
 End Function
 
 '===============================================================================
@@ -206,8 +208,8 @@ Private Function LocateHeaders(ByVal ws As Worksheet, ByVal req As Variant, _
     Next c
 
     ' Cell A1 must be GRTUTC
-    If hdr(1) <> req(H_GRTUTC) Then
-        errs = errs & "- Cell A1 must be """ & req(H_GRTUTC) & """ (found """ & hdr(1) & """)" & vbLf
+    If hdr(2) <> req(H_GRTUTC) Then
+        errs = errs & "- Cell A2 must be """ & req(H_GRTUTC) & """ (found """ & hdr(1) & """)" & vbLf
     End If
 
     ' Each required header must appear exactly once
@@ -226,11 +228,11 @@ Private Function LocateHeaders(ByVal ws As Worksheet, ByVal req As Variant, _
         End If
     Next k
 
-    ' SWP_HK..PEP_DT4 must be contiguous and in order
-    If cols(H_SWP_HK) > 0 Then
-        For k = H_SWP_HK + 1 To H_LAST
-            If cols(k) <> cols(H_SWP_HK) + (k - H_SWP_HK) Then
-                errs = errs & "- Headers " & req(H_SWP_HK) & " through " & req(H_LAST) & _
+    ' HSK3..HSK4 must be contiguous and in order
+    If cols(H_HSK3) > 0 Then
+        For k = H_HSK3 + 1 To H_LAST
+            If cols(k) <> cols(H_HSK3) + (k - H_HSK3) Then
+                errs = errs & "- Headers " & req(H_HSK3) & " through " & req(H_LAST) & _
                        " must be contiguous and in order (problem at """ & req(k) & """)" & vbLf
                 Exit For
             End If
@@ -260,6 +262,8 @@ Private Function ValidateRow(ByRef data As Variant, ByVal i As Long, _
         End If
         s = TrimWhitespace(s)
         Select Case k
+            Case H_SOURCE_NAME
+                ok = (s Like "*.xls*")
             Case H_GRTUTC, H_SCUTC
                 ok = (s Like "### ##:##:##")
             Case H_MET, H_PBKSTART, H_PBKEND
@@ -267,10 +271,15 @@ Private Function ValidateRow(ByRef data As Variant, ByVal i As Long, _
             Case H_CMDSTR
                 ok = (s = "SSR_PBACK")
             Case H_CMDARG2
+                ' Eight hexadecimal characters
                 ok = (s Like "[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]" & _
                              "[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]")
-            Case Else       ' SWP_HK .. PEP_DT4
-                ok = (s Like "[01]")
+            Case Else       ' HSK3..HSK4
+                If s = "" Then
+                    ok = True
+                Else
+                    ok = (s = CStr(ws.Cells(1, cols(k))))
+                End If
         End Select
         If Not ok Then
             If Len(s) > 30 Then s = Left$(s, 27) & "..."
